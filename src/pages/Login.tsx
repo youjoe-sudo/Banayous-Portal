@@ -40,6 +40,33 @@ export function Login() {
       }
       
       if (data.user) {
+        // التحقق من وجود الحساب في جدول profiles لإنشائه تلقائياً في حال لم يكن موجوداً (التصحيح الذاتي للملف الشخصي)
+        try {
+          const { data: existingProfile } = await supabase
+            .from('profiles')
+            .select('id')
+            .eq('id', data.user.id)
+            .maybeSingle();
+
+          if (!existingProfile) {
+            let role = 'student';
+            if (data.user.email === 'admin@school.edu' || data.user.email?.startsWith('admin@')) {
+              role = 'admin';
+            } else if (data.user.email?.includes('teacher') || data.user.email?.startsWith('teacher@')) {
+              role = 'teacher';
+            }
+
+            await supabase.from('profiles').upsert({
+              id: data.user.id,
+              email: data.user.email,
+              full_name: data.user.user_metadata?.full_name || data.user.email?.split('@')[0] || 'مستخدم',
+              role: (data.user.user_metadata?.role || role) as any
+            });
+          }
+        } catch (profileErr) {
+          console.warn('Direct profile upsert fallback warning during login:', profileErr);
+        }
+
         navigate('/dashboard');
       }
     } catch (err: any) {
@@ -65,7 +92,7 @@ export function Login() {
         </CardHeader>
         <CardContent className="pt-8 px-8 pb-10 bg-white rounded-b-2xl">
           {!supabaseConfigured && (
-            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm flex gap-2 items-start">
+            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm flex gap-2 items-start text-right" dir="rtl">
               <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold mb-1">خطأ في الاتصال بقاعدة البيانات</p>
@@ -74,10 +101,31 @@ export function Login() {
             </div>
           )}
 
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-xs text-right leading-relaxed" dir="rtl">
+            <p className="font-bold text-blue-950 mb-1 flex items-center gap-1.5">
+              💡 لمُهندسي ومُشرفي لوحة التحكم (ملاحظة هامة):
+            </p>
+            <p className="mb-2">
+              إذا لم تقم بتعطيل ميزة <strong>تأكيد البريد الإلكتروني (Confirm Email)</strong> في لوحة تحكم Supabase، فلن تتمكن من تسجيل الدخول بالحسابات الجديدة إلا بعد الضغط على رابط التفعيل (والذي غالباً لا يصل إذا لم تكن قد قمت بتهيئة خادم SMTP الخاص بك).
+            </p>
+            <p className="font-semibold text-blue-950">
+              ✔️ لحل هذه المشكلة فوراً:
+            </p>
+            <ol className="list-decimal list-inside space-y-1 mt-1 text-blue-800 font-medium">
+              <li>اذهب إلى لوحة تحكم <strong>Supabase Dashboard</strong> الخاصة بمشروعك.</li>
+              <li>انتقل إلى قسم <strong>Authentication</strong> ثم <strong>Providers</strong> ثم <strong>Email</strong>.</li>
+              <li>قم بـ <strong>إيقاف تفعيل خيار Confirm email</strong> وحفظ التغييرات.</li>
+              <li>الآن، أي حساب جديد تقوم بإنشائه سيتم تفعيله وتوثيقه تلقائياً وستتمكن من الدخول به فوراً!</li>
+            </ol>
+          </div>
+
           <form onSubmit={handleLogin} className="space-y-6">
             {error && (
               <div className="p-4 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl font-bold text-center">
                 {error}
+                <div className="mt-2 text-xs text-red-800 font-medium leading-relaxed border-t border-red-200 pt-2">
+                  * إذا كنت متأكداً من كلمة المرور ولكن يرفض الدخول، فقد يكون الحساب غير مفعل. يُرجى التوجه لـ Supabase وتعطيل <strong>Confirm email</strong> ثم إنشاء حساب جديد والدخول به.
+                </div>
               </div>
             )}
             

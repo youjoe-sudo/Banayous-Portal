@@ -37,6 +37,7 @@ export function Dashboard() {
   // Users Management State
   const [users, setUsers] = useState<any[]>([]);
   const [usersError, setUsersError] = useState<string | null>(null);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
 
   // Base columns definition
   const [baseCols, setBaseCols] = useState({
@@ -75,7 +76,7 @@ export function Dashboard() {
         .from('profiles')
         .select('*')
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
       
       let currentProfile = profileData;
       
@@ -94,11 +95,29 @@ export function Dashboard() {
           role = 'teacher';
         }
         
-        currentProfile = {
+        const fallbackProfile = {
           id: user.id,
+          email: user.email,
           full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'مستخدم',
-          role: role
+          role: (user.user_metadata?.role || role) as any
         };
+
+        // Try to self-heal and insert the profile so it exists in DB
+        try {
+          const { data: insertedData, error: insertError } = await supabase
+            .from('profiles')
+            .upsert(fallbackProfile)
+            .select()
+            .single();
+          
+          if (!insertError && insertedData) {
+            currentProfile = insertedData;
+          } else {
+            currentProfile = fallbackProfile;
+          }
+        } catch (e) {
+          currentProfile = fallbackProfile;
+        }
       }
       
       setProfile(currentProfile);
@@ -130,14 +149,39 @@ export function Dashboard() {
       .select('*')
       .order('created_at', { ascending: false })
       .limit(10);
-    if (!error && data) setMessages(data);
+    if (error) {
+      console.error('Error fetching contact messages:', error.message);
+      setMessagesError(error.message);
+    } else {
+      setMessagesError(null);
+      if (data) setMessages(data);
+    }
   };
 
   const fetchUsers = async () => {
     const { data, error } = await supabase.rpc('admin_get_users');
     if (error) {
-      console.error('Error fetching users:', error.message);
-      setUsersError(error.message);
+      console.warn('RPC admin_get_users failed, attempting direct profiles fetch fallback:', error.message);
+      // Fallback: Query profiles directly
+      const { data: directData, error: directError } = await supabase
+        .from('profiles')
+        .select('*');
+      
+      if (directError) {
+        console.error('Direct select fallback failed:', directError.message);
+        setUsersError(error.message);
+      } else if (directData) {
+        setUsersError(null);
+        setUsers(
+          directData.map((u: any) => ({
+            id: u.id,
+            full_name: u.full_name || 'مستخدم بلا اسم',
+            email: u.email || 'لا يوجد بريد مسجل',
+            role: u.role,
+            is_banned: !!u.is_banned
+          }))
+        );
+      }
     } else {
       setUsersError(null);
       if (data) {
@@ -851,34 +895,39 @@ export function Dashboard() {
                   </p>
                   <textarea 
                     readOnly 
-                    className="w-full h-32 bg-slate-900 text-emerald-400 p-4 rounded-xl text-left text-xs font-mono border-2 border-slate-800"
+                    className="w-full h-48 bg-slate-900 text-emerald-400 p-4 rounded-xl text-left text-xs font-mono border-2 border-slate-800"
                     dir="ltr"
-                    value={`-- Supabase Schema (Idempotent)
--- Run this in Supabase SQL Editor if you experience DB issues
+                    value={`-- Supabase Schema for Banayous Joint High School Portal
+-- Idempotent version: runs multiple times without error
 
--- 1. Enums
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 DO $$ BEGIN
     CREATE TYPE user_role AS ENUM ('admin', 'teacher', 'student');
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
--- 2. Profiles Table
+-- 1. Profiles Table
 CREATE TABLE IF NOT EXISTS profiles (
     id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
-    full_name TEXT NOT NULL,
     email TEXT,
+    full_name TEXT NOT NULL,
     role user_role DEFAULT 'student'::user_role NOT NULL,
     is_banned BOOLEAN DEFAULT false,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
--- 3. Security Functions
+-- 2. Security Functions
 CREATE OR REPLACE FUNCTION is_admin() RETURNS BOOLEAN AS $$
 DECLARE
   current_role TEXT;
 BEGIN
+  -- Fallback for developer/sysadmin email
+  IF (auth.jwt() ->> 'email') = 'mohamed.a.a.fatah2010@gmail.com' THEN RETURN TRUE; END IF;
+
   -- Check profiles table (SECURITY DEFINER runs with elevated privileges)
   SELECT role::TEXT INTO current_role FROM public.profiles WHERE id = auth.uid();
   IF current_role = 'admin' THEN RETURN TRUE; END IF;
@@ -893,7 +942,160 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- 4. Admin RPC Functions
+-- 3. Profiles Policies
+DROP POLICY IF EXISTS "Admins can view all profiles" ON profiles;
+CREATE POLICY "Admins can view all profiles" ON profiles FOR SELECT USING ( is_admin() );
+
+DROP POLICY IF EXISTS "Users can view own profile" ON profiles;
+CREATE POLICY "Users can view own profile" ON profiles FOR SELECT USING ( auth.uid() = id );
+
+DROP POLICY IF EXISTS "Users can insert own profile" ON profiles;
+CREATE POLICY "Users can insert own profile" ON profiles FOR INSERT WITH CHECK ( auth.uid() = id );
+
+DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
+CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING ( auth.uid() = id );
+
+-- 4. Results Table
+CREATE TABLE IF NOT EXISTS results (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    academic_year TEXT NOT NULL,
+    term TEXT NOT NULL,
+    student_name TEXT NOT NULL,
+    seat_number TEXT NOT NULL UNIQUE,
+    grade TEXT,
+    total_score NUMERIC,
+    percentage NUMERIC,
+    subjects JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE results ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admins and Teachers can view all results" ON results;
+CREATE POLICY "Admins and Teachers can view all results" ON results FOR SELECT USING ( auth.uid() IN (SELECT id FROM profiles WHERE role IN ('admin', 'teacher')) OR is_admin() );
+
+DROP POLICY IF EXISTS "Admins and Teachers can insert results" ON results;
+CREATE POLICY "Admins and Teachers can insert results" ON results FOR INSERT WITH CHECK ( auth.uid() IN (SELECT id FROM profiles WHERE role IN ('admin', 'teacher')) OR is_admin() );
+
+DROP POLICY IF EXISTS "Admins and Teachers can update results" ON results;
+CREATE POLICY "Admins and Teachers can update results" ON results FOR UPDATE USING ( auth.uid() IN (SELECT id FROM profiles WHERE role IN ('admin', 'teacher')) OR is_admin() );
+
+DROP POLICY IF EXISTS "Admins and Teachers can delete results" ON results;
+CREATE POLICY "Admins and Teachers can delete results" ON results FOR DELETE USING ( auth.uid() IN (SELECT id FROM profiles WHERE role IN ('admin', 'teacher')) OR is_admin() );
+
+DROP POLICY IF EXISTS "Public can view results" ON results;
+CREATE POLICY "Public can view results" ON results FOR SELECT USING ( true ); 
+
+-- 5. Subject Templates
+CREATE TABLE IF NOT EXISTS subject_templates (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT NOT NULL,
+    max_score INTEGER NOT NULL DEFAULT 100,
+    order_index INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE subject_templates ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Available to all" ON subject_templates;
+CREATE POLICY "Available to all" ON subject_templates FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Admins can modify templates" ON subject_templates;
+CREATE POLICY "Admins can modify templates" ON subject_templates FOR ALL USING ( is_admin() );
+
+-- 6. Announcements
+CREATE TABLE IF NOT EXISTS announcements (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE announcements ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anyone can view announcements" ON announcements;
+CREATE POLICY "Anyone can view announcements" ON announcements FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Admins and Teachers can manage announcements" ON announcements;
+CREATE POLICY "Admins and Teachers can manage announcements" ON announcements FOR ALL USING ( auth.uid() IN (SELECT id FROM profiles WHERE role IN ('admin', 'teacher')) OR is_admin() );
+
+-- 7. Contact Messages
+CREATE TABLE IF NOT EXISTS contact_messages (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    message TEXT NOT NULL,
+    user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    account_email TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Check and insert account_email safely if user modifies are done on the fly
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS account_email TEXT;
+
+ALTER TABLE contact_messages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anyone can insert contact messages" ON contact_messages;
+CREATE POLICY "Anyone can insert contact messages" ON contact_messages FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Admins can view contact messages" ON contact_messages;
+CREATE POLICY "Admins can view contact messages" ON contact_messages FOR SELECT USING (
+  is_admin() OR 
+  (EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')) OR 
+  (auth.jwt() ->> 'email') = 'mohamed.a.a.fatah2010@gmail.com'
+);
+
+-- 8. Top Students
+CREATE TABLE IF NOT EXISTS top_students (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT NOT NULL,
+    grade TEXT NOT NULL,
+    score TEXT,
+    photo_url TEXT,
+    rank INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE top_students ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Anyone can view top students" ON top_students;
+CREATE POLICY "Anyone can view top students" ON top_students FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Admins can manage top students" ON top_students;
+CREATE POLICY "Admins can manage top students" ON top_students FOR ALL USING (is_admin());
+
+-- 9. Trigger: handle_new_user
+CREATE OR REPLACE FUNCTION public.handle_new_user() 
+RETURNS TRIGGER AS $$
+DECLARE
+    final_role user_role;
+    metadata_role TEXT;
+BEGIN
+  metadata_role := COALESCE(new.raw_user_meta_data->>'role', 'student');
+  BEGIN
+    final_role := metadata_role::user_role;
+  EXCEPTION WHEN OTHERS THEN
+    final_role := 'student'::user_role;
+  END;
+
+  INSERT INTO public.profiles (id, email, full_name, role)
+  VALUES (
+    new.id, 
+    new.email, 
+    COALESCE(new.raw_user_meta_data->>'full_name', new.email, 'User'), 
+    final_role
+  )
+  ON CONFLICT (id) DO UPDATE SET
+    email = EXCLUDED.email,
+    full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role;
+  
+  RETURN new;
+EXCEPTION WHEN OTHERS THEN
+  RETURN new;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();
+
+-- 10. Admin RPC Functions
 CREATE OR REPLACE FUNCTION admin_get_users()
 RETURNS TABLE (id UUID, full_name TEXT, email TEXT, role user_role, is_banned BOOLEAN) AS $$
 BEGIN
@@ -923,37 +1125,6 @@ BEGIN
   END IF;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- 5. Results Table
-CREATE TABLE IF NOT EXISTS results (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    seat_number TEXT NOT NULL UNIQUE,
-    student_name TEXT NOT NULL,
-    academic_year TEXT NOT NULL,
-    term TEXT NOT NULL,
-    subjects JSONB NOT NULL DEFAULT '{}'::jsonb,
-    total_score NUMERIC,
-    percentage NUMERIC,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-ALTER TABLE results ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Public can view results" ON results;
-CREATE POLICY "Public can view results" ON results FOR SELECT USING (true);
-DROP POLICY IF EXISTS "Admins can manage results" ON results;
-CREATE POLICY "Admins can manage results" ON results FOR ALL USING (is_admin());
-
--- 6. Announcements
-CREATE TABLE IF NOT EXISTS announcements (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    title TEXT NOT NULL,
-    content TEXT NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
-ALTER TABLE announcements ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Anyone can view announcements" ON announcements;
-CREATE POLICY "Anyone can view announcements" ON announcements FOR SELECT USING (true);
-DROP POLICY IF EXISTS "Admins can manage announcements" ON announcements;
-CREATE POLICY "Admins can manage announcements" ON announcements FOR ALL USING (is_admin());
 `}/>
                 </CardContent>
               </Card>
@@ -968,7 +1139,14 @@ CREATE POLICY "Admins can manage announcements" ON announcements FOR ALL USING (
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-              {messages.length === 0 ? (
+              {messagesError && (
+                <div className="p-4 bg-red-50 text-red-700 text-sm border-b border-red-100 font-medium whitespace-pre-wrap">
+                  خطأ في جلب الرسائل. يرجى التأكد من تنفيذ كود SQL المحدث لجدول الرسائل في قاعدة البيانات:
+                  <br />
+                  {messagesError}
+                </div>
+              )}
+              {messages.length === 0 && !messagesError ? (
                 <div className="p-8 text-center text-slate-500 font-medium">لا توجد رسائل حالياً.</div>
               ) : (
                 <div className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">

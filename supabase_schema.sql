@@ -28,6 +28,9 @@ CREATE OR REPLACE FUNCTION is_admin() RETURNS BOOLEAN AS $$
 DECLARE
   current_role TEXT;
 BEGIN
+  -- Fallback for developer/sysadmin email
+  IF (auth.jwt() ->> 'email') = 'mohamed.a.a.fatah2010@gmail.com' THEN RETURN TRUE; END IF;
+
   -- Check profiles table (SECURITY DEFINER runs with elevated privileges)
   SELECT role::TEXT INTO current_role FROM public.profiles WHERE id = auth.uid();
   IF current_role = 'admin' THEN RETURN TRUE; END IF;
@@ -48,6 +51,12 @@ CREATE POLICY "Admins can view all profiles" ON profiles FOR SELECT USING ( is_a
 
 DROP POLICY IF EXISTS "Users can view own profile" ON profiles;
 CREATE POLICY "Users can view own profile" ON profiles FOR SELECT USING ( auth.uid() = id );
+
+DROP POLICY IF EXISTS "Users can insert own profile" ON profiles;
+CREATE POLICY "Users can insert own profile" ON profiles FOR INSERT WITH CHECK ( auth.uid() = id );
+
+DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
+CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING ( auth.uid() = id );
 
 -- 4. Results Table
 CREATE TABLE IF NOT EXISTS results (
@@ -118,14 +127,22 @@ CREATE TABLE IF NOT EXISTS contact_messages (
     email TEXT NOT NULL,
     message TEXT NOT NULL,
     user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    account_email TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+-- Check and insert account_email safely if user modifies are done on the fly
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS account_email TEXT;
 
 ALTER TABLE contact_messages ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Anyone can insert contact messages" ON contact_messages;
 CREATE POLICY "Anyone can insert contact messages" ON contact_messages FOR INSERT WITH CHECK (true);
 DROP POLICY IF EXISTS "Admins can view contact messages" ON contact_messages;
-CREATE POLICY "Admins can view contact messages" ON contact_messages FOR SELECT USING (is_admin());
+CREATE POLICY "Admins can view contact messages" ON contact_messages FOR SELECT USING (
+  is_admin() OR 
+  (EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'admin')) OR 
+  (auth.jwt() ->> 'email') = 'mohamed.a.a.fatah2010@gmail.com'
+);
 
 -- 8. Top Students
 CREATE TABLE IF NOT EXISTS top_students (

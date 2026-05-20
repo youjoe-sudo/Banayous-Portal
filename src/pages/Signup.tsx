@@ -47,6 +47,20 @@ export function Signup() {
         throw error;
       }
       
+      if (data.user) {
+        // احتياطي لضمان تسجيل بيانات المستخدم في جدول profiles حتى لو لم يتم تفعيل الـ Trigger في قاعدة البيانات بعد
+        try {
+          await supabase.from('profiles').upsert({
+            id: data.user.id,
+            email: data.user.email,
+            full_name: fullName,
+            role: role as any,
+          });
+        } catch (profileErr) {
+          console.warn('Direct profile upsert fallback warning (relying on DB trigger):', profileErr);
+        }
+      }
+      
       if (data.user && data.session) {
         navigate('/dashboard');
       } else if (data.user && !data.session) {
@@ -75,7 +89,7 @@ export function Signup() {
         </CardHeader>
         <CardContent className="pt-8 px-8 pb-10 bg-white rounded-b-2xl">
           {!supabaseConfigured && (
-            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm flex gap-2 items-start">
+            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm flex gap-2 items-start text-right" dir="rtl">
               <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
               <div>
                 <p className="font-bold mb-1">خطأ في الاتصال بقاعدة البيانات</p>
@@ -83,6 +97,24 @@ export function Signup() {
               </div>
             </div>
           )}
+
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-xs text-right leading-relaxed" dir="rtl">
+            <p className="font-bold text-blue-950 mb-1 flex items-center gap-1.5">
+              💡 لمُهندسي ومُشرفي لوحة التحكم (ملاحظة هامة):
+            </p>
+            <p className="mb-2">
+              بشكل افتراضي، يطلب Supabase تفعيل الحساب عبر رابط البريد الإلكتروني. بدون تهيئة SMTP، لن تصلك أي إيميلات ولن تتمكن من تفعيل الحسابات الجديدة.
+            </p>
+            <p className="font-semibold text-blue-950">
+              ✔️ لتجاوز الإيميل وجعل التسجيل فورياً وتلقائياً:
+            </p>
+            <ol className="list-decimal list-inside space-y-1 mt-1 text-blue-800 font-medium">
+              <li>افتح صفحة مشروعك في <strong>Supabase Dashboard</strong>.</li>
+              <li>اذهب إلى <strong>Authentication</strong> &gt; <strong>Providers</strong> &gt; <strong>Email</strong>.</li>
+              <li>قم بـ <strong>إيقاف تفعيل خيار Confirm email</strong> ثم اضغط على حفظ (Save).</li>
+              <li>الآن سيعمل هذا النموذج فوراً وسيدخل المستخدم تلقائياً دون الحاجة لأي رسائل بريد!</li>
+            </ol>
+          </div>
 
           {successMessage ? (
              <div className="text-center py-6">

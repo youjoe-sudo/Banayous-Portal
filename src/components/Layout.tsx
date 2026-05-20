@@ -12,7 +12,7 @@ export function Layout() {
   React.useEffect(() => {
     const checkBanned = async (u: any) => {
       if (!u) return;
-      const { data } = await supabase?.from('profiles').select('is_banned').eq('id', u.id).single();
+      const { data } = await supabase?.from('profiles').select('is_banned').eq('id', u.id).maybeSingle();
       if (data?.is_banned) {
         alert("تم حظر هذا الحساب من قبل الإدارة.");
         await supabase?.auth.signOut();
