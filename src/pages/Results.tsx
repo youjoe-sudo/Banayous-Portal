@@ -33,7 +33,7 @@ export function Results() {
       return;
     }
     if (!seatNumber.trim() && !studentName.trim()) {
-      setError('يرجى إدخال رقم الجلوس أو اسم الطالب على الأقل للاستعلام.');
+      setError('لازم تدخل رقم الجلوس او الاسم للاستعلام');
       return;
     }
 
@@ -65,7 +65,7 @@ export function Results() {
       }
 
       if (!resultResponse.data || resultResponse.data.length === 0) {
-        setError('لم يتم العثور على أي نتائج تطابق البيانات المدخلة في دفاتر الإدارة.');
+        setError('لم يتم العثور على أي نتائج تطابق المدخلات.');
       } else {
         setResultsList(resultResponse.data);
       }
@@ -87,7 +87,6 @@ export function Results() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 bg-slate-50/40 min-h-screen font-sans antialiased">
       
-      {/* ستايل الطباعة الأسطوري - يحول الشهادة لتحفة مرسومة هندسياً على ورق A4 */}
       <style>{`
         @media print {
           body { 
@@ -138,7 +137,6 @@ export function Results() {
         }
       `}</style>
 
-      {/* الـ Header الفخم المتناسق مع الهوية الحديثة */}
       <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/80 shadow-sm mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 no-print">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -149,17 +147,16 @@ export function Results() {
         </div>
         <div className="bg-gradient-to-r from-slate-900 to-indigo-950 text-white px-5 py-3 rounded-2xl text-xs font-black flex items-center gap-2 shadow-md">
           <Shield className="w-4 h-4 text-indigo-400" />
-          نظام التدقيق والفرز التلقائي v2.5
+          نظام استعلام النتائج
         </div>
       </div>
 
-      {/* كرت البحث الفخم والسلس */}
       <Card className="mb-8 rounded-3xl border border-slate-200 shadow-sm bg-white no-print overflow-hidden">
         <CardContent className="p-6 md:p-8">
           <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <label className="text-xs font-black text-slate-700 flex items-center gap-1">
-                <Hash className="w-3.5 h-3.5 text-indigo-500" /> رقم الجلوس الرسمي للطالب
+                <Hash className="w-3.5 h-3.5 text-indigo-500" /> رقم الجلوس
               </label>
               <Input
                 value={seatNumber}
@@ -171,7 +168,7 @@ export function Results() {
             </div>
             <div className="space-y-2">
               <label className="text-xs font-black text-slate-700 flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5 text-indigo-500" /> اسم الطالب رباعي كما هو مقيد
+                <Layers className="w-3.5 h-3.5 text-indigo-500" /> اسم الطالب
               </label>
               <Input
                 value={studentName}
@@ -183,7 +180,7 @@ export function Results() {
             <div className="md:col-span-2 mt-2">
               <Button type="submit" disabled={loading} className="w-full h-11 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl shadow-md shadow-indigo-100 transition-all gap-2 text-xs">
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-                بدء فحص السجلات واستخراج بيان الدرجات
+                عرض النتيجة
               </Button>
             </div>
           </form>
@@ -224,14 +221,14 @@ export function Results() {
                       <p className="font-black text-sm text-indigo-950 print:text-black">مدرسة بنايوس الثانوية المشتركة</p>
                     </div>
                     <div className="text-center border-2 border-slate-950 p-2.5 font-black text-xs bg-slate-900 text-white print:bg-slate-100 print:text-black tracking-wide rounded-xl print:rounded-none">
-                      بيان درجات رسمي ومعتمد للطلاب
+                      بيان درجات رسمي
                     </div>
                   </div>
 
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div className="space-y-1">
                       <span className="text-[10px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-md mb-1 inline-block no-print">
-                        وثيقة رقمية معتمدة ومطابقة للجداول المركزية
+                        وثيقة رقمية مطابقة للنتائج
                       </span>
                       <h2 className="text-xl md:text-2xl font-black text-slate-950 tracking-tight print:text-black print:text-xl print:mb-2">{result.student_name}</h2>
                       
@@ -258,7 +255,7 @@ export function Results() {
                       className="no-print bg-slate-900 hover:bg-slate-800 text-white font-black text-xs rounded-xl h-10 gap-2 px-5 shadow-sm shrink-0 transition-colors"
                     >
                       <Printer className="w-4 h-4 text-indigo-400" />
-                      طباعة بيان الدرجات الفوري
+                      طباعة بيان الدرجات
                     </Button>
                   </div>
                 </div>
@@ -362,7 +359,7 @@ export function Results() {
                   {/* توقيعات الاعتماد الورقي الفخمة والمرسومة هندسياً أسفل الشهادة */}
                   <div className="grid grid-cols-3 gap-4 pt-12 pb-8 px-8 text-center text-xs font-black border-t border-slate-200 print:border-t-2 print:border-t-slate-950 mt-12">
                     <div className="space-y-6">
-                      <p className="text-slate-700 print:text-black">شؤون الطلاب (المختص)</p>
+                      <p className="text-slate-700 print:text-black">شؤون الطلاب</p>
                       <p className="text-slate-400 font-medium tracking-widest">...........................</p>
                     </div>
                     <div className="space-y-6">

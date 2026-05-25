@@ -63,10 +63,10 @@ export function Contact() {
       {/* ترويسة الصفحة - SEO مخصص لمكتب التواصل بالشرقية */}
       <header className="text-center mb-12 border-b-2 border-emerald-800 pb-8">
         <h1 className="text-3xl font-extrabold text-emerald-900 mb-4 tracking-tight">
-          مكتب خدمة المواطنين والتواصل الإلكتروني | إدارة الزقازيق التعليمية
+          مكتب خدمة المواطنين والتواصل الإلكتروني | مدرسة بنايوس الثانوية
         </h1>
         <p className="text-slate-700 font-medium max-w-2xl mx-auto">
-          يسعدنا استقبال استفساراتكم وشكاوى أولياء الأمور والطلاب بقرية بنايوس ومحافظة الشرقية. يرجى ملء النموذج الرسمي أدناه.
+          يسعدنا استقبال استفسارات وشكاوى أولياء الأمور والطلاب بمدرسة بنايوس الثانوية. يرجى ملء النموذج الرسمي أدناه.
         </p>
       </header>
 
@@ -92,8 +92,8 @@ export function Contact() {
               <Phone className="h-6 w-6 text-emerald-800" />
             </div>
             <div>
-              <h3 className="font-bold text-emerald-900 mb-1 text-base">الخط الساخن والدعم الهاتفي</h3>
-              <p className="text-slate-700 text-sm font-semibold" dir="ltr">+20 123 456 7890</p>
+              <h3 className="font-bold text-emerald-900 mb-1 text-base">للتواصل عبر واتساب</h3>
+              <p className="text-slate-700 text-sm font-semibold" dir="ltr">+20 128 553 6282</p>
             </div>
           </div>
 
@@ -103,8 +103,8 @@ export function Contact() {
               <Mail className="h-6 w-6 text-emerald-800" />
             </div>
             <div>
-              <h3 className="font-bold text-emerald-900 mb-1 text-base">المراسلات الإلكترونية الرسمية</h3>
-              <p className="text-slate-700 text-sm font-semibold" dir="ltr">contact@banayous-school.edu.eg</p>
+              <h3 className="font-bold text-emerald-900 mb-1 text-base">البريد الالكتروني</h3>
+              <p className="text-slate-700 text-sm font-semibold" dir="ltr">mohamed.a.a.fatah2010@gmail.com</p>
             </div>
           </div>
         </div>
@@ -186,7 +186,7 @@ export function Contact() {
                   disabled={loading || !supabaseConfigured}
                 >
                   <Send className="w-5 h-5 text-amber-400" />
-                  {loading ? 'جاري قيد الطلب بالمنظومة...' : 'إرسال المعاملة رسمياً'}
+                  {loading ? 'جاري الارسال...' : 'إرسال الرسالة'}
                 </Button>
               </form>
             </CardContent>

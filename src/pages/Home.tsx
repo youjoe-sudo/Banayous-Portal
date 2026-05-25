@@ -59,7 +59,7 @@ export function Home() {
           </h1>
           
           <p className="max-w-2xl mx-auto text-xs md:text-base text-slate-500 mb-8 leading-relaxed font-bold">
-            المنصة المركزية الذكية التابعة لإدارة الزقازيق التعليمية للاستعلام الفوري عن نتائج الامتحانات فور صدورها، ومتابعة آخر المستجدات والقرارات.
+            المنصة المركزية الذكية التابعة لمدرسة بنايوس الثانوية المشتركة للاستعلام الفوري عن نتائج الامتحانات فور صدورها، ومتابعة آخر المستجدات والقرارات.
           </p>
           
           {/* زر الاستعلام الفخم المتناسق جداً مع الموبايل */}
@@ -82,10 +82,10 @@ export function Home() {
             <div className="text-center mb-10 md:mb-12">
               <div className="inline-flex items-center gap-2 bg-amber-50 text-amber-800 border border-amber-200/60 px-3 py-1 rounded-xl text-xs font-black mb-3">
                 <Trophy className="w-3.5 h-3.5 text-amber-600" />
-                لوحة المجد السنوية
+                لوحة الشرف
               </div>
               <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
-                دفتر شرف الأوائل والمتفوقين بالمدرسة
+                دفتر الأوائل والمتفوقين بالمدرسة
               </h2>
               <p className="text-slate-500 font-bold text-[11px] md:text-xs mt-1">الطلاب الحاصلين على أعلى الدرجات والتقديرات للعام الحالي</p>
             </div>
@@ -141,7 +141,7 @@ export function Home() {
                   )}
                   
                   <div className="mt-4 w-full pt-3 border-t border-slate-100 flex justify-between items-center px-1">
-                    <span className="text-slate-400 text-[10px] font-bold">التصنيف الإداري</span>
+                    <span className="text-slate-400 text-[10px] font-bold">التصنيف</span>
                     <span className="text-slate-900 font-black text-xs flex items-center gap-0.5">
                       <Flame className="w-3.5 h-3.5 text-orange-500" />
                       المركز {student.rank}
@@ -161,7 +161,7 @@ export function Home() {
             <div className="bg-white border border-slate-200 p-5 md:p-6 rounded-2xl shadow-sm">
               <h4 className="text-slate-900 font-black text-sm md:text-base mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
                 <Bell className="w-4 h-4 text-indigo-600 animate-bounce" />
-                آخر التعميمات والقرارات الوزارية العاجلة
+                آخر التعليمات والقرارات من إدارة المدرسة
               </h4>
               <div className="space-y-3">
                 {announcements.map((announcement) => (
@@ -181,7 +181,7 @@ export function Home() {
         </section>
       )}
 
-      {/* Features Section - موديولات واختصاصات المنصة الذكية */}
+      {/* Features Section - موديولات واختصاصات المنصة الذكية بالعامية الشبابية */}
       <section className="py-12 md:py-16 bg-slate-50/30 flex-grow">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-6">
@@ -190,9 +190,9 @@ export function Home() {
               <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center mb-4 border border-indigo-100">
                 <Search className="h-5 w-5 text-indigo-600" />
               </div>
-              <h3 className="text-sm md:text-base font-black text-slate-900 mb-1.5">استخراج فوري للنتائج</h3>
+              <h3 className="text-sm md:text-base font-black text-slate-900 mb-1.5">هات نتيجتك في ثانية</h3>
               <p className="text-slate-500 text-xs leading-relaxed font-bold">
-                قاعدة بيانات متطورة تتيح للطلاب الحصول على بيان الدرجات التفصيلي ومواد الرسوب والنجاح بشكل دقيق فوري من أي جهاز.
+                اكتب رقم جلوسك وسيب الباقي علينا، شهادتك هتطلعلك متقسّمة ومظبوطة بالملي وبأعلى دقة، ومن أي موبايل أو كمبيوتر وفي أي وقت.
               </p>
             </div>
 
@@ -200,9 +200,9 @@ export function Home() {
               <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center mb-4 border border-indigo-100">
                 <Info className="h-5 w-5 text-indigo-600" />
               </div>
-              <h3 className="text-sm md:text-base font-black text-slate-900 mb-1.5">الشفافية والتوجيه المعتمد</h3>
+              <h3 className="text-sm md:text-base font-black text-slate-900 mb-1.5">الأخبار الأكيدة من المصدر</h3>
               <p className="text-slate-500 text-xs leading-relaxed font-bold">
-                توفير منصة تواصل موثوقة وموحدة تمنع انتشار الإشاعات، لضمان وصول التنبيهات الرسمية لأولياء الأمور بأعلى دقة.
+                فكك من إشاعات الفيس والجروبات؛ هنا هتلاقي القرارات الرسمية وجدولك والتعميمات اللي بتنزل من إدارة المدرسة أول بأول وبشكل مباشر.
               </p>
             </div>
 
@@ -210,15 +210,16 @@ export function Home() {
               <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center mb-4 border border-indigo-100">
                 <Calendar className="h-5 w-5 text-indigo-600" />
               </div>
-              <h3 className="text-sm md:text-base font-black text-slate-900 mb-1.5">الجداول والخريطة الزمنية</h3>
+              <h3 className="text-sm md:text-base font-black text-slate-900 mb-1.5">جداول الامتحانات والمناهج</h3>
               <p className="text-slate-500 text-xs leading-relaxed font-bold">
-                رفع وتحميل جداول امتحانات صفوف النقل بملفات عالية الجودة ومبسطة تسهل مراجعتها وتنظيم الوقت قبل فترة الاختبارات.
+                مش هتلف كتير علشان تعرف امتحانك امتى؛ بننزل هنا جداول امتحانات النقل والشهادات متظبطة وبجودة عالية علشان تجهز نفسك وترتب وقتك صح.
               </p>
             </div>
 
           </div>
         </div>
       </section>
+
     </div>
   );
 }
