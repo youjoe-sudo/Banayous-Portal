@@ -73,7 +73,7 @@ export function Announcements() {
         <Card className="border border-slate-300 rounded-none shadow-none bg-white text-center py-16">
           <Bell className="w-12 h-12 text-slate-300 mx-auto mb-4" />
           <h3 className="text-lg font-bold text-slate-900 mb-2">لا توجد تعميمات أو إعلانات جارية حالياً</h3>
-          <p className="text-slate-500">سيتم إدراج الخطابات الرسمية فور صدورها من إدارة المحافظة.</p>
+          <p className="text-slate-500">سيتم إدراج الخطابات الرسمية فور صدورها من إدارة المدرسة.</p>
         </Card>
       ) : (
         // عرض الإعلانات على شكل شبكة رسمية بحواف حادة
