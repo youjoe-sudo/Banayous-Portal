@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -16,7 +16,7 @@ export function Login() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!supabaseConfigured) {
-      setError('قاعدة البيانات غير متصلة بالخادم الحكومي حالياً.');
+      setError('قاعدة البيانات غير متصلة. يرجى إعداد Supabase.');
       return;
     }
     
@@ -31,16 +31,16 @@ export function Login() {
 
       if (error) {
         if (error.message.includes('Email not confirmed') || error.message.includes('not verified') || error.message.includes('confirm')) {
-          throw new Error('عذراً، هذا الحساب الإداري غير مفعّل. يرجى مراجعة إدارة الدعم الفني بالمنصة لتفعيل الحساب عبر خادم SMTP أو الـ Dashboard.');
+          throw new Error('عذراً، لم تقم بتفعيل حسابك بعد. يرجى الذهاب إلى بريدك الإلكتروني والضغط على رابط التفعيل ثم المحاولة مرة أخرى.');
         }
         if (error.message.includes('Failed to fetch')) {
-          throw new Error('فشل الاتصال بالخادم. يرجى التحقق من الشبكة الداخلية أو إعدادات جدار الحماية لقاعدة البيانات.');
+          throw new Error('فشل الاتصال بالخادم. يرجى التأكد من اتصالك بالإنترنت، أو التحقق من إعدادات Supabase ورابط الموقع.');
         }
-        throw new Error('فشل تسجيل الدخول. تأكد من صحة الاعتمادات الرسمية (البريد الإلكتروني أو كلمة المرور).');
+        throw new Error('فشل تسجيل الدخول. تأكد من صحة البريد الإلكتروني أو كلمة المرور.');
       }
       
       if (data.user) {
-        // خوارزمية التحقق الصارم: إنشاء بروفايل للإدارة والمعلمين فقط في حال عدم وجوده
+        // التحقق من وجود الحساب في جدول profiles لإنشائه تلقائياً في حال لم يكن موجوداً (التصحيح الذاتي للملف الشخصي)
         try {
           const { data: existingProfile } = await supabase
             .from('profiles')
@@ -49,16 +49,17 @@ export function Login() {
             .maybeSingle();
 
           if (!existingProfile) {
-            // التحقق من الإيميل لتحديد الرتبة الإدارية (تم حذف صلاحية الطالب نهائياً)
-            let role = 'teacher'; 
+            let role = 'student';
             if (data.user.email === 'admin@school.edu' || data.user.email?.startsWith('admin@')) {
               role = 'admin';
+            } else if (data.user.email?.includes('teacher') || data.user.email?.startsWith('teacher@')) {
+              role = 'teacher';
             }
 
             await supabase.from('profiles').upsert({
               id: data.user.id,
               email: data.user.email,
-              full_name: data.user.user_metadata?.full_name || data.user.email?.split('@')[0] || 'عضو هيئة التدريس',
+              full_name: data.user.user_metadata?.full_name || data.user.email?.split('@')[0] || 'مستخدم',
               role: (data.user.user_metadata?.role || role) as any
             });
           }
@@ -72,7 +73,7 @@ export function Login() {
       if (err.message && err.message.includes('Failed to fetch')) {
         setError('فشل الاتصال بالخادم (Failed to fetch). تأكد من إعدادات روابط Supabase وصلاحيات CORS.');
       } else {
-        setError(err.message || 'فشل تسجيل الدخول. تأكد من البيانات المعطاة.');
+        setError(err.message || 'فشل تسجيل الدخول. تأكد من البيانات.');
       }
     } finally {
       setLoading(false);
@@ -80,65 +81,61 @@ export function Login() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-[calc(100vh-16rem)] py-12 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
-      <Card className="w-full max-w-md shadow-none border border-slate-300 rounded-none bg-white border-t-4 border-t-emerald-800">
-        
-        {/* ترويسة البوابة الأمنية */}
-        <CardHeader className="space-y-2 text-center pb-6 border-b border-slate-200 bg-slate-50 rounded-none pt-8 px-8">
-          <div className="mx-auto bg-emerald-900 w-16 h-16 rounded-none flex items-center justify-center mb-2 border border-amber-500 shadow-sm">
-            <Lock className="h-8 w-8 text-amber-400" />
+    <div className="flex items-center justify-center min-h-[calc(100vh-16rem)] py-12 px-4 sm:px-6 lg:px-8 bg-slate-50">
+      <Card className="w-full max-w-md shadow-xl border-0 ring-1 ring-slate-200">
+        <CardHeader className="space-y-2 text-center pb-8 border-b border-slate-100 bg-white rounded-t-2xl pt-10 px-8">
+          <div className="mx-auto bg-blue-100 w-16 h-16 rounded-2xl flex items-center justify-center mb-4">
+            <Lock className="h-8 w-8 text-blue-600" />
           </div>
-          <CardTitle className="text-2xl font-black tracking-tight text-emerald-900">بوابة تسجيل الدخول الإدارية</CardTitle>
-          <p className="text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200 px-3 py-1 inline-block mx-auto rounded-none">
-            مخصصة حصرياً لأعضاء هيئة التدريس ومشرِفي النظام
-          </p>
+          <CardTitle className="text-3xl font-bold tracking-tight text-slate-900">تسجيل الدخول</CardTitle>
+          <p className="text-sm text-slate-500">للإدارة والمعلمين فقط</p>
         </CardHeader>
-
-        <CardContent className="pt-6 px-8 pb-8 bg-white rounded-none">
-          
-          {/* تنبيه اتصال قاعدة البيانات */}
+        <CardContent className="pt-8 px-8 pb-10 bg-white rounded-b-2xl">
           {!supabaseConfigured && (
-            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-none text-amber-950 text-xs flex gap-2 items-start text-right" dir="rtl">
-              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm flex gap-2 items-start text-right" dir="rtl">
+              <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold mb-1">تنفيذ النظام متوقف حالياً</p>
-                <p>يرجى تهيئة متغيرات بيئة خادم قاعدة البيانات في ملف الـ .env المخصص للمنظومة.</p>
+                <p className="font-bold mb-1">خطأ في الاتصال بقاعدة البيانات</p>
+                <p>يرجى إعداد متغيرات البيئة الخاصة بـ Supabase في ملف .env.</p>
               </div>
             </div>
           )}
 
-          {/* التنبيه الأمني والإرشادي للمشرفين */}
-          <div className="mb-6 p-4 bg-slate-50 border border-slate-300 rounded-none text-slate-800 text-[11px] text-right leading-relaxed" dir="rtl">
-            <p className="font-bold text-emerald-900 mb-1 flex items-center gap-1.5">
-              ⚖️ تعليمات الإدارة الرقمية (قفل التسجيل الذاتي):
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-xs text-right leading-relaxed" dir="rtl">
+            <p className="font-bold text-blue-950 mb-1 flex items-center gap-1.5">
+              💡 لمُهندسي ومُشرفي لوحة التحكم (ملاحظة هامة):
             </p>
             <p className="mb-2">
-              تم إلغاء التسجيل المباشر للطلاب لضمان نزاهة البيانات. يتم إصدار حسابات المعلمين والمشرفين يدوياً فقط من قِبل المدير المسؤول عبر لوحة تحكم <strong>Supabase (Authentication {'->'} Users)</strong>.
+              إذا لم تقم بتعطيل ميزة <strong>تأكيد البريد الإلكتروني (Confirm Email)</strong> في لوحة تحكم Supabase، فلن تتمكن من تسجيل الدخول بالحسابات الجديدة إلا بعد الضغط على رابط التفعيل (والذي غالباً لا يصل إذا لم تكن قد قمت بتهيئة خادم SMTP الخاص بك).
             </p>
-            <p className="font-semibold text-slate-900">
-              ⚙️ تهيئة الحسابات الجديدة:
+            <p className="font-semibold text-blue-950">
+              ✔️ لحل هذه المشكلة فوراً:
             </p>
-            <p>
-              تأكد من إيقاف خيار <strong>Confirm email</strong> في Providers ليتثنى لك الولوج الفوري بالحساب الإداري بمجرد إنشائه على لوحة التحكم.
-            </p>
+            <ol className="list-decimal list-inside space-y-1 mt-1 text-blue-800 font-medium">
+              <li>اذهب إلى لوحة تحكم <strong>Supabase Dashboard</strong> الخاصة بمشروعك.</li>
+              <li>انتقل إلى قسم <strong>Authentication</strong> ثم <strong>Providers</strong> ثم <strong>Email</strong>.</li>
+              <li>قم بـ <strong>إيقاف تفعيل خيار Confirm email</strong> وحفظ التغييرات.</li>
+              <li>الآن، أي حساب جديد تقوم بإنشائه سيتم تفعيله وتوثيقه تلقائياً وستتمكن من الدخول به فوراً!</li>
+            </ol>
           </div>
 
-          {/* نموذج البيانات الصارم */}
-          <form onSubmit={handleLogin} className="space-y-5">
+          <form onSubmit={handleLogin} className="space-y-6">
             {error && (
-              <div className="p-4 text-xs text-red-900 bg-red-50 border border-red-200 rounded-none font-bold text-center leading-relaxed">
+              <div className="p-4 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl font-bold text-center">
                 {error}
+                <div className="mt-2 text-xs text-red-800 font-medium leading-relaxed border-t border-red-200 pt-2">
+                  * إذا كنت متأكداً من كلمة المرور ولكن يرفض الدخول، فقد يكون الحساب غير مفعل. يُرجى التوجه لـ Supabase وتعطيل <strong>Confirm email</strong> ثم إنشاء حساب جديد والدخول به.
+                </div>
               </div>
             )}
             
-            {/* حقل البريد الإلكتروني */}
             <div className="space-y-2">
-              <label className="text-sm font-bold text-slate-800 block" htmlFor="email">
-                البريد الإلكتروني الإداري <span className="text-red-600">*</span>
+              <label className="text-sm font-bold text-slate-700 block" htmlFor="email">
+                البريد الإلكتروني
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
-                  <Mail className="h-5 w-5 text-slate-400" />
+                  <Mail className="h-5 w-5" />
                 </div>
                 <Input
                   id="email"
@@ -146,20 +143,19 @@ export function Login() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pr-12 rounded-none border-slate-300 focus:border-emerald-700 focus:ring-emerald-700 placeholder:text-slate-300"
+                  className="pr-12"
                   placeholder="admin@school.edu"
                 />
               </div>
             </div>
 
-            {/* حقل كلمة المرور */}
             <div className="space-y-2">
-              <label className="text-sm font-bold text-slate-800 block" htmlFor="password">
-                كلمة المرور السرية <span className="text-red-600">*</span>
+              <label className="text-sm font-bold text-slate-700 block" htmlFor="password">
+                كلمة المرور
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
-                  <Lock className="h-5 w-5 text-slate-400" />
+                  <Lock className="h-5 w-5" />
                 </div>
                 <Input
                   id="password"
@@ -167,21 +163,23 @@ export function Login() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pr-12 rounded-none border-slate-300 focus:border-emerald-700 focus:ring-emerald-700 placeholder:text-slate-300"
+                  className="pr-12"
                   placeholder="••••••••"
                 />
               </div>
             </div>
 
-            {/* زر الدخول الميري الحاد */}
             <Button 
               type="submit" 
-              className="w-full text-base font-bold h-12 mt-2 rounded-none bg-emerald-800 hover:bg-emerald-900 text-white border-b-4 border-emerald-950 transition-colors shadow-none"
+              className="w-full text-lg mt-2"
               disabled={loading || !supabaseConfigured}
             >
-              {loading ? 'جاري التحقق من الصلاحيات الإدارية...' : 'الولوج للوحة التحكم المعتمدة'}
+              {loading ? 'جاري تسجيل الدخول...' : 'دخول للمنصة'}
             </Button>
             
+            <div className="mt-6 pt-4 border-t border-slate-100 text-center text-sm font-medium text-slate-600">
+              مستخدم جديد كطالب؟ <Link to="/signup" className="text-blue-600 hover:text-blue-800 transition-colors">إنشاء حساب جديد</Link>
+            </div>
           </form>
         </CardContent>
       </Card>

@@ -96,8 +96,13 @@ CREATE TABLE IF NOT EXISTS subject_templates (
     name TEXT NOT NULL,
     max_score INTEGER NOT NULL DEFAULT 100,
     order_index INTEGER NOT NULL DEFAULT 0,
+    is_added_to_total BOOLEAN DEFAULT true,
+    passing_percentage INTEGER DEFAULT 50,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE subject_templates ADD COLUMN IF NOT EXISTS is_added_to_total BOOLEAN DEFAULT true;
+ALTER TABLE subject_templates ADD COLUMN IF NOT EXISTS passing_percentage INTEGER DEFAULT 50;
 
 ALTER TABLE subject_templates ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Available to all" ON subject_templates;

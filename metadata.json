@@ -1,5 +1,6 @@
 {
-  "name": " بوابة مدرسة بنايوس الثانوية المشتركة",
+  "name": "Remix: بوابة مدرسة بنايوس",
   "description": "School portal for Banayous Joint High School to manage results, users, and announcements.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
