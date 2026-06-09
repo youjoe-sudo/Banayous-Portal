@@ -2,8 +2,8 @@ import React from 'react';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
-import { Search, Loader2, Shield, CheckCircle2, AlertTriangle, Info, Award } from 'lucide-react';
+import { Card, CardContent } from '../components/ui/Card';
+import { Search, Loader2, CheckCircle2, AlertTriangle, Info, Printer, Shield } from 'lucide-react';
 
 export function Results() {
   const [seatNumber, setSeatNumber] = React.useState('');
@@ -12,9 +12,8 @@ export function Results() {
   const [resultsList, setResultsList] = React.useState<any[]>([]);
   const [templates, setTemplates] = React.useState<any[]>([]);
   const [error, setError] = React.useState('');
-  const [searched, setSearched] = React.useState(false);
 
-  // Initialize and Fetch subject templates on mount to dynamically parse subjects state
+  // جلب قوالب المواد لمعرفة الدرجات وحالة النجاح والرسوب
   React.useEffect(() => {
     const fetchTemplates = async () => {
       if (!supabaseConfigured) return;
@@ -23,9 +22,7 @@ export function Results() {
           .from('subject_templates')
           .select('*')
           .order('order_index', { ascending: true });
-        if (data) {
-          setTemplates(data);
-        }
+        if (data) setTemplates(data);
       } catch (err) {
         console.error('Failed to load subject templates:', err);
       }
@@ -40,57 +37,37 @@ export function Results() {
       return;
     }
     if (!seatNumber.trim() && !studentName.trim()) {
-      setError('يرجى إدخال رقم الجلوس أو اسم الطالب على الأقل للبحث.');
+      setError('يرجى إدخال رقم الجلوس أو اسم الطالب.');
       return;
     }
 
     setLoading(true);
     setError('');
     setResultsList([]);
-    setSearched(true);
 
     try {
       let query = supabase.from('results').select('*');
-      
-      if (seatNumber.trim()) {
-        query = query.eq('seat_number', seatNumber.trim());
-      }
-      if (studentName.trim()) {
-        query = query.ilike('student_name', `%${studentName.trim()}%`);
-      }
+      if (seatNumber.trim()) query = query.eq('seat_number', seatNumber.trim());
+      if (studentName.trim()) query = query.ilike('student_name', `%${studentName.trim()}%`);
 
       const { data, error: dbError } = await query;
-
-      if (dbError) {
-        throw dbError;
-      } else if (!data || data.length === 0) {
-        setError('لم يتم العثور على نتيجة للبيانات المدخلة بالاسم ورقم الجلوس.');
+      if (dbError) throw dbError;
+      
+      if (!data || data.length === 0) {
+        setError('عذراً، لم يتم العثور على أي نتيجة مطابقة للبيانات المدخلة.');
       } else {
         setResultsList(data);
       }
     } catch (err: any) {
-      if (err.message && err.message.includes('Failed to fetch')) {
-        setError('فشل الاتصال بالخادم (Failed to fetch). تأكد من إعدادات روابط Supabase وصلاحيات CORS من إعدادات المشروع.');
-      } else {
-        setError(err.message || 'حدث خطأ أثناء البحث.');
-      }
+      setError(err.message || 'حدث خطأ أثناء جلب البيانات.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Helper function to dynamically check subject status
   const getSubjectStatus = (subjectName: string, score: any) => {
     const tmpl = templates.find(t => t.name.trim() === subjectName.trim());
-    if (!tmpl) {
-      return {
-        isPassed: true,
-        passingScore: 0,
-        isAdded: true,
-        maxScore: null,
-        passingPct: 50
-      };
-    }
+    if (!tmpl) return { isPassed: true, passingScore: 0, isAdded: true, maxScore: null, passingPct: 50 };
     
     const maxScore = tmpl.max_score;
     const passingPct = tmpl.passing_percentage ?? 50;
@@ -106,188 +83,188 @@ export function Results() {
     };
   };
 
+  // فتح صفحة الطباعة في تابة جديدة وتمرير البيانات عبر الـ sessionStorage
+  const openPrintPage = (result: any) => {
+    const token = Math.random().toString(36).substring(2, 15);
+    const printData = { result, templates };
+    sessionStorage.setItem(`print_token_${token}`, JSON.stringify(printData));
+    window.open(`/print-result?token=${token}`, '_blank');
+  };
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div className="max-w-4xl mx-auto px-4 py-10" dir="rtl">
+      {/* الهيدر والترحيب */}
       <div className="mb-8">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-2 h-8 bg-blue-600 rounded-full"></div>
-          <h2 className="text-2xl font-bold text-slate-900">استعلام عن نتيجة الطالب</h2>
+        <div className="flex items-center gap-3 mb-2">
+          <div className="w-2 h-8 bg-gradient-to-b from-indigo-600 to-violet-600 rounded-full"></div>
+          <h2 className="text-2xl font-black text-slate-900">بوابة استعلام نتائج الطلاب</h2>
         </div>
-        <div className="bg-amber-50 border border-amber-200 p-5 rounded-2xl">
-          <h4 className="text-amber-800 font-bold text-sm mb-2 flex items-center gap-2">
-            <Shield className="w-4 h-4 text-amber-600" />
-            بيان وتفاصيل البحث بالاسم أو رقم الجلوس
-          </h4>
-          <p className="text-amber-700 text-xs leading-relaxed">
-            يمكنك الآن البحث برقم الجلوس فقط أو بالاسم فقط، أو بكليهما لمطابقة وحساب النتيجة. يتم تلوين المواد باللون الأحمر وتنبيه الطالب في حال كانت درجاته أقل من النسبة المقررة للنجاح مئوياً (50% أو 60% كأبرز الأمثلة للمواد غير المضافة).
+        <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl flex items-start gap-3">
+          <Info className="w-5 h-5 text-indigo-500 shrink-0 mt-0.5" />
+          <p className="text-slate-600 text-xs sm:text-sm font-medium">
+            يمكنك فحص النتائج باستخدام رقم الجلوس أو اسم الطالب. لطباعة شهادة رسمية ملمومة في صفحة واحدة، اضغط على زر <strong>توليد ورقة طباعة معتمدة</strong> بعد ظهور النتيجة.
           </p>
         </div>
       </div>
 
-      <Card className="mb-8 border border-slate-200 shadow-sm">
-        <CardContent className="pt-6">
-          <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {/* نموذج البحث */}
+      <Card className="mb-8 border border-slate-200 shadow-sm rounded-2xl overflow-hidden">
+        <CardContent className="pt-6 bg-white">
+          <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-2">
-              <label className="text-sm font-bold text-slate-700">رقم الجلوس (اختياري)</label>
+              <label className="text-xs font-bold text-slate-700 block">رقم الجلوس</label>
               <Input
                 value={seatNumber}
                 onChange={(e) => setSeatNumber(e.target.value)}
-                placeholder="أدخل رقم الجلوس هنا..."
+                placeholder="مثال: 10234"
                 dir="ltr"
-                className="text-right"
+                className="text-right h-11 rounded-xl"
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-bold text-slate-700">اسم الطالب (اختياري)</label>
+              <label className="text-xs font-bold text-slate-700 block">اسم الطالب بالكامل</label>
               <Input
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
-                placeholder="أدخل الاسم أو جزء منه..."
+                placeholder="أدخل اسم الطالب للبحث..."
+                className="h-11 rounded-xl"
               />
             </div>
-            <div className="md:col-span-2 mt-2">
-              <Button type="submit" disabled={loading} className="w-full gap-2 py-6 text-base font-bold bg-blue-600 hover:bg-blue-700 transition-colors">
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
-                عرض النتيجة الآن
+            <div className="md:col-span-2">
+              <Button 
+                type="submit" 
+                disabled={loading} 
+                className="w-full h-11 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold rounded-xl shadow-md transition-all"
+              >
+                {loading ? (
+                  <div className="flex items-center justify-center gap-2">
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>جاري جلب سجلات النتيجة...</span>
+                  </div>
+                ) : (
+                  <span>عرض شهادة النتيجة التفصيلية</span>
+                )}
               </Button>
             </div>
           </form>
         </CardContent>
       </Card>
 
+      {/* عرض الخطأ إن وجد */}
       {error && (
-        <div className="p-4 bg-red-50 text-red-800 rounded-2xl border border-red-100 text-center font-bold mb-8">
+        <div className="p-4 bg-rose-50 text-rose-800 rounded-xl border border-rose-100 text-center text-sm font-bold mb-6">
           {error}
         </div>
       )}
 
+      {/* قائمة النتائج التفصيلية */}
       {resultsList.length > 0 && (
         <div className="space-y-8">
           {resultsList.map((result, idx) => {
-            // Compute real-time pass status for this result card 
             const subjectsList = Object.entries(result.subjects || {});
-            const failingSubjects: string[] = [];
-            
+            const failingRequiredSubjects: string[] = [];
+            const failingOptionalSubjects: string[] = [];
+
             subjectsList.forEach(([subject, score]) => {
               const check = getSubjectStatus(subject, score);
               if (!check.isPassed) {
-                failingSubjects.push(subject);
+                if (check.isAdded) {
+                  failingRequiredSubjects.push(subject);
+                } else {
+                  failingOptionalSubjects.push(subject);
+                }
               }
             });
 
-            const isPassedOverall = failingSubjects.length === 0;
+            const isPassedOverall = failingRequiredSubjects.length === 0;
 
             return (
-              <Card key={result.id || idx} className="overflow-hidden border border-slate-200 shadow-xl">
-                <div className="bg-gradient-to-l from-blue-700 to-blue-600 p-8 text-white relative overflow-hidden">
-                  <div className="relative z-10">
-                    <h2 className="text-2xl font-extrabold mb-3">{result.student_name}</h2>
-                    <div className="flex flex-wrap gap-x-6 gap-y-2 text-blue-100 text-sm font-medium">
-                      <p>رقم الجلوس: <span className="text-white font-bold">{result.seat_number}</span></p>
-                      <p>العام الدراسي: <span className="text-white font-bold">{result.academic_year || 'غير محدد'}</span></p>
-                    </div>
+              <Card key={result.id || idx} className="overflow-hidden border border-slate-200 shadow-xl rounded-2xl bg-white">
+                {/* هيدر الكارت */}
+                <div className="bg-slate-900 p-6 text-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold">{result.student_name}</h2>
+                    <p className="text-xs text-slate-400 mt-1">رقم الجلوس: {result.seat_number} | العام الدراسي: {result.academic_year || 'غير محدد'}</p>
                   </div>
-                  <div className="absolute -left-8 -top-8 w-40 h-40 bg-blue-500/30 rounded-full blur-3xl"></div>
+                  <Button
+                    onClick={() => openPrintPage(result)}
+                    className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 h-10 rounded-xl transition-all shadow-md"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>توليد ورقة طباعة معتمدة (A4)</span>
+                  </Button>
                 </div>
 
+                {/* صف المؤشرات الرقمية السريعة */}
                 <CardContent className="p-0">
-                  <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-x-reverse divide-y lg:divide-y-0 border-b border-slate-200 bg-slate-50/70">
-                    <div className="p-6 text-center">
-                      <p className="text-xs font-semibold text-slate-500 mb-1">الفصل الدراسي</p>
-                      <p className="font-bold text-base text-slate-900">{result.term || 'الفصل الأول'}</p>
+                  <div className="grid grid-cols-3 gap-1 text-center bg-slate-50/80 p-5 border-b border-slate-200 text-xs font-bold">
+                    <div>
+                      <p className="text-slate-500 mb-1">المجموع الكلي للمواد</p>
+                      <p className="text-slate-900 text-lg font-black">{result.total_score}</p>
                     </div>
-                    <div className="p-6 text-center">
-                      <p className="text-xs font-semibold text-slate-500 mb-1">المجموع الكلي للمواد المضافة</p>
-                      <p className="font-extrabold text-lg text-slate-900">{result.total_score}</p>
+                    <div>
+                      <p className="text-slate-500 mb-1">النسبة المئوية</p>
+                      <p className="text-indigo-600 text-lg font-black">{result.percentage}%</p>
                     </div>
-                    <div className="p-6 text-center">
-                      <p className="text-xs font-semibold text-slate-500 mb-1">النسبة الكلية للمعدل</p>
-                      <p className="font-extrabold text-xl text-blue-700" dir="ltr">{result.percentage}%</p>
-                    </div>
-                    <div className="p-6 text-center flex flex-col justify-center items-center">
-                      <p className="text-xs font-semibold text-slate-500 mb-1">الحالة العامة للطالب</p>
+                    <div className="flex flex-col justify-center items-center">
+                      <p className="text-slate-500 mb-1">الحالة العامة</p>
                       {isPassedOverall ? (
-                        <div className="flex items-center gap-1.5 text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full font-bold text-sm border border-emerald-200">
-                          <CheckCircle2 className="w-4 h-4" />
-                          ناجح
-                        </div>
+                        <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-0.5 rounded-full text-xs font-bold">ناجح</span>
                       ) : (
-                        <div className="flex items-center gap-1.5 text-rose-700 bg-rose-50 px-3 py-1 rounded-full font-bold text-sm border border-rose-200">
-                          <AlertTriangle className="w-4 h-4 animate-pulse" />
-                          راسـب (له دور ثان)
-                        </div>
+                        <span className="text-rose-700 bg-rose-50 border border-rose-200 px-3 py-0.5 rounded-full text-xs font-bold">له دور ثان</span>
                       )}
                     </div>
                   </div>
-                  
-                  <div className="p-8">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="w-1.5 h-6 bg-blue-600 rounded-full"></div>
-                      <h3 className="font-bold text-lg text-slate-900">تفاصيل الدرجات وحالة النجاح لكل مادة</h3>
+
+                  {/* تفاصيل درجات المواد (التيبول اللي كان مختفي) */}
+                  <div className="p-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="w-1.5 h-5 bg-indigo-600 rounded-full"></div>
+                      <h3 className="font-bold text-sm text-slate-800">بيان درجات المواد الدراسيّة بالتفصيل:</h3>
                     </div>
 
+                    {/* تنبيه بالمواد الأساسية المسببة للرسوب */}
                     {!isPassedOverall && (
-                      <div className="mb-6 p-4 bg-red-50 text-red-800 rounded-xl border border-red-100 flex items-start gap-3">
-                        <AlertTriangle className="w-5 h-5 shrink-0 text-red-600 mt-0.5" />
-                        <div className="text-xs">
-                          <p className="font-bold text-sm mb-1">تنبيه بالمواد التي لم يحقق بها الطالب حد النجاح الأدنى:</p>
-                          <p>يتوجب على الطالب تقديم امتحان دور ثان في المواد التالية نتيجة الحصول على علامات دون حد النجاح الأدنى (50% أو 60% كأبرز الأمثلة المقررة):</p>
-                          <div className="flex flex-wrap gap-1.5 mt-2">
-                            {failingSubjects.map(subj => (
-                              <span key={subj} className="bg-red-200 text-red-900 px-2 py-0.5 rounded-md font-bold">{subj}</span>
-                            ))}
-                          </div>
+                      <div className="mb-4 p-4 bg-rose-50 text-rose-900 rounded-xl border border-rose-100 text-xs">
+                        <p className="font-bold mb-1 flex items-center gap-1"><AlertTriangle className="w-4 h-4 text-rose-600" /> تنبيه بالمواد الأساسية التي لم يحقق بها الطالب حد النجاح الأدنى:</p>
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {failingRequiredSubjects.map(subj => (
+                            <span key={subj} className="bg-rose-200 text-rose-950 px-2 py-0.5 rounded font-bold">{subj}</span>
+                          ))}
                         </div>
                       </div>
                     )}
-                    
+
                     <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-                      <table className="w-full text-sm">
-                        <thead className="bg-slate-100 text-slate-700">
-                          <tr className="text-right">
-                            <th className="p-4 font-bold border-b border-slate-200">اسم المادة الدراسي</th>
-                            <th className="p-4 font-bold text-center border-b border-slate-200">درجة الطالب الكلية</th>
-                            <th className="p-4 font-bold text-center border-b border-slate-200">الحالة التقريبية</th>
+                      <table className="w-full text-xs sm:text-sm text-right">
+                        <thead className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                          <tr>
+                            <th className="p-3 font-bold">اسم المادة</th>
+                            <th className="p-3 font-bold text-center">درجة الطالب</th>
+                            <th className="p-3 font-bold text-center">الحالة</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 bg-white">
                           {subjectsList.map(([subject, score]) => {
                             const subInfo = getSubjectStatus(subject, score);
                             return (
-                              <tr key={subject} className={`hover:bg-slate-50 transition-colors ${!subInfo.isPassed ? 'bg-rose-50/20' : ''}`}>
-                                <td className="p-4 border-b border-slate-100">
-                                  <div className="flex flex-col gap-0.5">
-                                    <span className="font-bold text-slate-800">{subject}</span>
-                                    <div className="flex gap-2">
-                                      {subInfo.maxScore !== null && (
-                                        <span className="text-slate-400 text-xs">
-                                          الدرجة العظمى: {subInfo.maxScore} (النجاح من {subInfo.passingPct}%)
-                                        </span>
-                                      )}
-                                      {!subInfo.isAdded && (
-                                        <span className="text-amber-600 text-[10px] bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 font-bold">
-                                          لا تضاف للمجموع الكلي
-                                        </span>
-                                      )}
-                                    </div>
+                              <tr key={subject} className={`hover:bg-slate-50/50 transition-colors ${!subInfo.isPassed ? 'bg-rose-50/20' : ''}`}>
+                                <td className="p-3">
+                                  <div className="flex flex-col">
+                                    <span className="font-bold text-slate-900">{subject}</span>
+                                    {subInfo.maxScore !== null && (
+                                      <span className="text-slate-400 text-[10px]">الدرجة العظمى: {subInfo.maxScore} (النجاح من {subInfo.passingPct}%)</span>
+                                    )}
                                   </div>
                                 </td>
-                                <td className="p-4 text-center font-extrabold text-slate-900 border-b border-slate-100 text-base">
-                                  {score === null || score === undefined || score === '' ? (
-                                    <span className="text-slate-400 font-normal">غير متوفر</span>
-                                  ) : (
-                                    <span>{String(score)}</span>
-                                  )}
+                                <td className="p-3 text-center font-black text-slate-900 text-base">
+                                  {score === null || score === undefined || score === '' ? <span className="text-slate-400 font-normal">غير متوفر</span> : String(score)}
                                 </td>
-                                <td className="p-4 text-center border-b border-slate-100">
+                                <td className="p-3 text-center">
                                   {subInfo.isPassed ? (
-                                    <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                      ناجح
-                                    </span>
+                                    <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">ناجح</span>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-bold bg-red-100 text-red-800 border border-red-200 animate-pulse">
-                                      راسـب (الحد الأدنى: {subInfo.passingScore})
-                                    </span>
+                                    <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-rose-100 text-rose-800 border border-rose-200">راسب</span>
                                   )}
                                 </td>
                               </tr>
