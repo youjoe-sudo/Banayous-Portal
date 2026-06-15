@@ -162,6 +162,10 @@ export function Results() {
         <div className="space-y-8">
           {resultsList.map((result, idx) => {
             const subjectsList = Object.entries(result.subjects || {});
+            
+            // تقسيم المواد 
+            const addedSubjects: Array<[string, any]> = [];
+            const nonAddedSubjects: Array<[string, any]> = [];
             const failingRequiredSubjects: string[] = [];
             const failingOptionalSubjects: string[] = [];
 
@@ -173,6 +177,12 @@ export function Results() {
                 } else {
                   failingOptionalSubjects.push(subject);
                 }
+              }
+
+              if (check.isAdded) {
+                addedSubjects.push([subject, score]);
+              } else {
+                nonAddedSubjects.push([subject, score]);
               }
             });
 
@@ -216,7 +226,7 @@ export function Results() {
                     </div>
                   </div>
 
-                  {/* تفاصيل درجات المواد (التيبول اللي كان مختفي) */}
+                  {/* تفاصيل درجات المواد */}
                   <div className="p-6">
                     <div className="flex items-center gap-2 mb-4">
                       <div className="w-1.5 h-5 bg-indigo-600 rounded-full"></div>
@@ -225,7 +235,7 @@ export function Results() {
 
                     {/* تنبيه بالمواد الأساسية المسببة للرسوب */}
                     {!isPassedOverall && (
-                      <div className="mb-4 p-4 bg-rose-50 text-rose-900 rounded-xl border border-rose-100 text-xs">
+                      <div className="mb-6 p-4 bg-rose-50 text-rose-900 rounded-xl border border-rose-100 text-xs">
                         <p className="font-bold mb-1 flex items-center gap-1"><AlertTriangle className="w-4 h-4 text-rose-600" /> تنبيه بالمواد الأساسية التي لم يحقق بها الطالب حد النجاح الأدنى:</p>
                         <div className="flex flex-wrap gap-1 mt-2">
                           {failingRequiredSubjects.map(subj => (
@@ -235,44 +245,96 @@ export function Results() {
                       </div>
                     )}
 
-                    <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-                      <table className="w-full text-xs sm:text-sm text-right">
-                        <thead className="bg-slate-100 text-slate-700 border-b border-slate-200">
-                          <tr>
-                            <th className="p-3 font-bold">اسم المادة</th>
-                            <th className="p-3 font-bold text-center">درجة الطالب</th>
-                            <th className="p-3 font-bold text-center">الحالة</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white">
-                          {subjectsList.map(([subject, score]) => {
-                            const subInfo = getSubjectStatus(subject, score);
-                            return (
-                              <tr key={subject} className={`hover:bg-slate-50/50 transition-colors ${!subInfo.isPassed ? 'bg-rose-50/20' : ''}`}>
-                                <td className="p-3">
-                                  <div className="flex flex-col">
-                                    <span className="font-bold text-slate-900">{subject}</span>
-                                    {subInfo.maxScore !== null && (
-                                      <span className="text-slate-400 text-[10px]">الدرجة العظمى: {subInfo.maxScore} (النجاح من {subInfo.passingPct}%)</span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="p-3 text-center font-black text-slate-900 text-base">
-                                  {score === null || score === undefined || score === '' ? <span className="text-slate-400 font-normal">غير متوفر</span> : String(score)}
-                                </td>
-                                <td className="p-3 text-center">
-                                  {subInfo.isPassed ? (
-                                    <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">ناجح</span>
-                                  ) : (
-                                    <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-rose-100 text-rose-800 border border-rose-200">راسب</span>
-                                  )}
-                                </td>
+                    {/* جدول المواد التي تضاف للمجموع */}
+                    {addedSubjects.length > 0 && (
+                      <div className="mb-6">
+                        <h4 className="font-bold text-slate-700 mb-2 text-sm">● المواد الأساسية (تضاف للمجموع)</h4>
+                        <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                          <table className="w-full text-xs sm:text-sm text-right">
+                            <thead className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                              <tr>
+                                <th className="p-3 font-bold">اسم المادة</th>
+                                <th className="p-3 font-bold text-center">درجة الطالب</th>
+                                <th className="p-3 font-bold text-center">الحالة</th>
                               </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 bg-white">
+                              {addedSubjects.map(([subject, score]) => {
+                                const subInfo = getSubjectStatus(subject, score);
+                                return (
+                                  <tr key={subject} className={`hover:bg-slate-50/50 transition-colors ${!subInfo.isPassed ? 'bg-rose-50/20' : ''}`}>
+                                    <td className="p-3">
+                                      <div className="flex flex-col">
+                                        <span className="font-bold text-slate-900">{subject}</span>
+                                        {subInfo.maxScore !== null && (
+                                          <span className="text-slate-400 text-[10px]">الدرجة العظمى: {subInfo.maxScore} (النجاح من {subInfo.passingPct}%)</span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="p-3 text-center font-black text-slate-900 text-base">
+                                      {score === null || score === undefined || score === '' ? <span className="text-slate-400 font-normal">غير متوفر</span> : String(score)}
+                                    </td>
+                                    <td className="p-3 text-center">
+                                      {subInfo.isPassed ? (
+                                        <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">ناجح</span>
+                                      ) : (
+                                        <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-rose-100 text-rose-800 border border-rose-200">راسب</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* جدول الأنشطة والمواد التي لا تضاف للمجموع */}
+                    {nonAddedSubjects.length > 0 && (
+                      <div>
+                        <h4 className="font-bold text-slate-700 mb-2 text-sm">● الأنشطة والمواد التي (لا تضاف للمجموع)</h4>
+                        <div className="border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                          <table className="w-full text-xs sm:text-sm text-right">
+                            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                              <tr>
+                                <th className="p-3 font-bold">المادة / النشاط</th>
+                                <th className="p-3 font-bold text-center">الدرجة</th>
+                                <th className="p-3 font-bold text-center">الحالة</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 bg-white">
+                              {nonAddedSubjects.map(([subject, score]) => {
+                                const subInfo = getSubjectStatus(subject, score);
+                                return (
+                                  <tr key={subject} className={`hover:bg-slate-50/50 transition-colors ${!subInfo.isPassed ? 'bg-rose-50/20' : ''}`}>
+                                    <td className="p-3">
+                                      <div className="flex flex-col">
+                                        <span className="font-bold text-slate-700">{subject}</span>
+                                        {subInfo.maxScore !== null && (
+                                          <span className="text-slate-400 text-[10px]">الدرجة العظمى: {subInfo.maxScore}</span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="p-3 text-center font-bold text-slate-700 text-sm">
+                                      {score === null || score === undefined || score === '' ? <span className="text-slate-400 font-normal">غير متوفر</span> : String(score)}
+                                    </td>
+                                    <td className="p-3 text-center">
+                                      {subInfo.isPassed ? (
+                                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-600 border border-emerald-100">اجتاز</span>
+                                      ) : (
+                                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-rose-50 text-rose-600 border border-rose-100">لم يجتز</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+
                   </div>
                 </CardContent>
               </Card>
